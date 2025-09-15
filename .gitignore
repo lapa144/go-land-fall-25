@@ -1,0 +1,8 @@
+.idea
+*.swp
+.vscode/
+
+/example/
+
+.coverage
+coverage.html
