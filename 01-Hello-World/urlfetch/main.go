@@ -25,6 +25,7 @@ func main() {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
+
 		defer resp.Body.Close()
 
 		if _, err := io.Copy(os.Stdout, resp.Body); err != nil {
