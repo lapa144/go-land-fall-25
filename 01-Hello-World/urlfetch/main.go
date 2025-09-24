@@ -18,7 +18,9 @@ func main() {
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 			os.Exit(1)
 		}
+
 		resp, err := http.Get(arg)
+
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
