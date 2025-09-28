@@ -2,7 +2,10 @@
 
 package reverse
 
-import "unicode/utf8"
+import (
+	"strings"
+	"unicode/utf8"
+)
 
 func Reverse(input string) string {
 	n := 0
@@ -19,21 +22,19 @@ func Reverse(input string) string {
 		}
 	}
 
-	dst := make([]byte, n)
+	var b strings.Builder
+	b.Grow(n)
 
-	for i := 0; i < len(input); {
-		r, size := utf8.DecodeRuneInString(input[i:])
+	for i := len(input); i > 0; {
+		r, size := utf8.DecodeLastRuneInString(input[:i])
 		if r == utf8.RuneError && size == 1 {
-			n -= 3
-			copy(dst[n:], "\uFFFD")
-
-			i++
+			b.WriteString("\uFFFD")
+			i--
 		} else {
-			n -= size
-			copy(dst[n:], input[i:i+size])
-			i += size
+			b.WriteString(input[i-size : i])
+			i -= size
 		}
 	}
 
-	return string(dst)
+	return b.String()
 }
