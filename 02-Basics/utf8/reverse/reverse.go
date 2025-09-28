@@ -2,12 +2,34 @@
 
 package reverse
 
-func Reverse(input string) string {
-	inputRune := []rune(input)
+import "unicode/utf8"
 
-	for i, j := 0, len(inputRune)-1; i < j; i, j = i+1, j-1 {
-		inputRune[i], inputRune[j] = inputRune[j], inputRune[i]
+func Reverse(input string) string {
+	n := 0
+	for i := 0; i < len(input); {
+		r, size := utf8.DecodeRuneInString(input[i:])
+		if r == utf8.RuneError && size == 1 {
+			n += 3
+			i += 1
+		} else {
+			n += size
+			i += size
+		}
 	}
 
-	return string(inputRune)
+	dst := make([]byte, n)
+
+	for i := 0; i < len(input); {
+		r, size := utf8.DecodeRuneInString(input[i:])
+		if r == utf8.RuneError && size == 1 {
+			n -= 3
+			copy(dst[n:], "\uFFFD")
+			i++
+		} else {
+			n -= size
+			copy(dst[n:], input[i:i+size])
+			i += size
+		}
+	}
+	return string(dst)
 }
