@@ -2,6 +2,43 @@
 
 package varfmt
 
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
+
 func Sprintf(format string, args ...interface{}) string {
-	return ""
+	var b strings.Builder
+
+	c := 0
+	i := 0
+
+	for i < len(format) {
+		if format[i] == '{' {
+			if i+1 < len(format) && format[i+1] == '}' {
+				b.WriteString(fmt.Sprint(args[c]))
+				c++
+				i += 2
+			} else {
+				j := i + 1
+				for format[j] != '}' {
+					j++
+				}
+
+				inner := format[i+1 : j]
+				idx, _ := strconv.Atoi(inner)
+
+				b.WriteString(fmt.Sprint(args[idx]))
+
+				c++
+				i = j + 1
+			}
+		} else {
+			b.WriteByte(format[i])
+			i++
+		}
+	}
+
+	return b.String()
 }
