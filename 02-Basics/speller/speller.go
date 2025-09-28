@@ -26,7 +26,7 @@ func spellUnder100(n int) string {
 			return t
 		}
 
-		return t + "-" + ones[n/10]
+		return t + "-" + ones[n%10]
 	}
 }
 
