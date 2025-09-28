@@ -31,11 +31,14 @@ func ComputeLoad(guests []Guest) []Load {
 	sort.Ints(days)
 	loads := make([]Load, 0, len(days))
 	cur := 0
+
 	for _, k := range days {
 		if delta[k] == 0 {
 			continue
 		}
+
 		cur += delta[k]
+
 		loads = append(loads, Load{StartDate: k, GuestCount: cur})
 	}
 
