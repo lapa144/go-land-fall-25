@@ -29,6 +29,7 @@ func Reverse(input string) string {
 		r, size := utf8.DecodeLastRuneInString(input[:i])
 		if r == utf8.RuneError && size == 1 {
 			b.WriteString("\uFFFD")
+
 			i--
 		} else {
 			b.WriteString(input[i-size : i])
