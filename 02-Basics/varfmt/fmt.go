@@ -10,6 +10,10 @@ import (
 
 func Sprintf(format string, args ...interface{}) string {
 	var b strings.Builder
+	strArgs := make([]string, len(args))
+	for i, a := range args {
+		strArgs[i] = fmt.Sprint(a)
+	}
 
 	c := 0
 	i := 0
@@ -17,7 +21,7 @@ func Sprintf(format string, args ...interface{}) string {
 	for i < len(format) {
 		if format[i] == '{' {
 			if i+1 < len(format) && format[i+1] == '}' {
-				b.WriteString(fmt.Sprint(args[c]))
+				b.WriteString(strArgs[c])
 				c++
 				i += 2
 			} else {
@@ -29,7 +33,7 @@ func Sprintf(format string, args ...interface{}) string {
 				inner := format[i+1 : j]
 				idx, _ := strconv.Atoi(inner)
 
-				b.WriteString(fmt.Sprint(args[idx]))
+				b.WriteString(strArgs[idx])
 
 				c++
 				i = j + 1
