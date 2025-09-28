@@ -10,7 +10,9 @@ import (
 
 func Sprintf(format string, args ...interface{}) string {
 	var b strings.Builder
+
 	strArgs := make([]string, len(args))
+
 	for i, a := range args {
 		strArgs[i] = fmt.Sprint(a)
 	}
