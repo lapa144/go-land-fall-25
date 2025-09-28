@@ -79,8 +79,8 @@ pages:
     # Запускать деплой только для публичных репозиториев (содержат public-),
     # не запускать для студенческих (содержат students-), и только с дефолтной ветки
     - if: '$CI_PROJECT_PATH =~ /\/public-/ && $CI_PROJECT_PATH !~ /\/students-/ && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
-#      changes:
-#        - lectures/**
+      # changes:
+      #   - lectures/**
 
 grade:
   image: $REGISTRY/testenv:latest
