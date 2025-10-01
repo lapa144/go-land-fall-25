@@ -42,13 +42,13 @@ func (s *streamWriter) Write(p []byte) (int, error) {
 		return 0, err
 	}
 
-	out := make([]byte, len(p))
-	for i := range p {
-		out[i] = p[i] ^ tempBuffer[i]
+	out := make([]byte, len(tempBuffer))
+	for i := 0; i < len(tempBuffer); i++ {
+		out[i] = tempBuffer[i] ^ p[i]
 	}
 
 	written := 0
-	for written < len(out) {
+	for written < len(p) {
 		n, err := s.w.Write(out[written:])
 
 		written += n
