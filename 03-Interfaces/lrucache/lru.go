@@ -26,7 +26,7 @@ type lruCache struct {
 
 func (c *lruCache) Get(key int) (int, bool) {
 	if elem, ok := c.index[key]; ok {
-		ent := elem.Value.(entry)
+		ent := elem.Value.(*entry)
 		c.ll.MoveToFront(elem)
 
 		return ent.value, true
@@ -41,7 +41,7 @@ func (c *lruCache) Set(key int, value int) {
 	}
 
 	if elem, ok := c.index[key]; ok {
-		elem.Value = entry{key, value}
+		elem.Value = &entry{key, value}
 		c.ll.MoveToFront(elem)
 
 		return
@@ -49,19 +49,19 @@ func (c *lruCache) Set(key int, value int) {
 
 	if len(c.index) >= c.cap {
 		tail := c.ll.Back()
-		old := tail.Value.(entry)
+		old := tail.Value.(*entry)
 		c.ll.Remove(tail)
 		delete(c.index, old.key)
 	}
 
-	ent := entry{key, value}
+	ent := &entry{key, value}
 	elem := c.ll.PushFront(ent)
 	c.index[key] = elem
 }
 
 func (c *lruCache) Range(f func(key, value int) bool) {
 	for e := c.ll.Back(); e != nil; e = e.Prev() {
-		ent := e.Value.(entry)
+		ent := e.Value.(*entry)
 		if !f(ent.key, ent.value) {
 			return
 		}
