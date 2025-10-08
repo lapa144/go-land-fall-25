@@ -41,7 +41,9 @@ func (c *lruCache) Set(key, value int) {
 	}
 
 	if elem, ok := c.index[key]; ok {
-		elem.Value = entry{key, value}
+		ent := elem.Value.(entry)
+		ent.value = value
+		elem.Value = ent
 		c.ll.MoveToFront(elem)
 
 		return
