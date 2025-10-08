@@ -5,8 +5,7 @@ package lrucache
 import "container/list"
 
 type entry struct {
-	key   int
-	value int
+	key, value int
 }
 
 type lruCache struct {
@@ -29,7 +28,7 @@ func (c *lruCache) Get(key int) (int, bool) {
 		return 0, false
 	}
 
-	ent := elem.Value.(entry)
+	ent := elem.Value.(*entry)
 	c.ll.MoveToFront(elem)
 
 	return ent.value, true
@@ -41,9 +40,9 @@ func (c *lruCache) Set(key, value int) {
 	}
 
 	if elem, ok := c.index[key]; ok {
-		ent := elem.Value.(entry)
+		ent := elem.Value.(*entry)
 		ent.value = value
-		elem.Value = ent
+
 		c.ll.MoveToFront(elem)
 
 		return
@@ -51,18 +50,19 @@ func (c *lruCache) Set(key, value int) {
 
 	if len(c.index) >= c.cap {
 		tail := c.ll.Back()
-		old := tail.Value.(entry)
+		old := tail.Value.(*entry)
 		delete(c.index, old.key)
 		c.ll.Remove(tail)
 	}
 
-	elem := c.ll.PushFront(entry{key, value})
+	ent := &entry{key: key, value: value}
+	elem := c.ll.PushFront(ent)
 	c.index[key] = elem
 }
 
 func (c *lruCache) Range(f func(key, value int) bool) {
 	for e := c.ll.Back(); e != nil; e = e.Prev() {
-		ent := e.Value.(entry)
+		ent := e.Value.(*entry)
 		if !f(ent.key, ent.value) {
 			return
 		}
