@@ -1,0 +1,24 @@
+{{- if eq .Pipeline.Status "failed" -}}
+Your pipeline #{{ .Pipeline.ID }} has failed!
+    Project:      {{ .Project.GroupID }}/{{ .Project.ID }}
+    Branch:       🌿 {{ .Branch }}
+    Commit:       {{ short .Commit.Hash }} {{ .Commit.Message }}
+    CommitAuthor: {{ .Commit.Author }}
+{{- range $i, $job := .Pipeline.FailedJobs }}
+        Stage: {{ $job.Stage }}, Job {{ $job.Name }}
+{{- $lines := lastTen $job.RunnerLog -}}
+{{- range $lines }}
+            {{ . }}
+{{- end }}
+{{- if lt (plus $i 1) (LenOfJob $.Pipeline.FailedJobs) }}
+{{- printf "\n" -}}
+{{- end }}
+{{- end }}
+{{- printf "\n" -}}
+{{- else if eq .Pipeline.Status "ok" -}}
+Your pipeline #{{ .Pipeline.ID }} passed!
+    Project:      {{ .Project.GroupID }}/{{ .Project.ID }}
+    Branch:       🌿 {{ .Branch }}
+    Commit:       {{ short .Commit.Hash }} {{ .Commit.Message }}
+    CommitAuthor: {{ .Commit.Author }}
+{{- end -}}
