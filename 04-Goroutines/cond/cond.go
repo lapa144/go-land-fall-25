@@ -16,12 +16,21 @@ type Locker interface {
 // which must be held when changing the condition and
 // when calling the Wait method.
 type Cond struct {
-	L Locker
+	L       Locker
+	mx      chan struct{}
+	waiters []chan struct{}
 }
 
 // New returns a new Cond with Locker l.
 func New(l Locker) *Cond {
-	return &Cond{L: l}
+	mx := make(chan struct{}, 1)
+	mx <- struct{}{}
+
+	return &Cond{
+		mx:      mx,
+		waiters: nil,
+		L:       l,
+	}
 }
 
 // Wait atomically unlocks c.L and suspends execution
@@ -40,6 +49,16 @@ func New(l Locker) *Cond {
 //	... make use of condition ...
 //	c.L.Unlock()
 func (c *Cond) Wait() {
+	ch := make(chan struct{})
+
+	<-c.mx
+
+	c.waiters = append(c.waiters, ch)
+	c.mx <- struct{}{}
+
+	c.L.Unlock()
+	<-ch
+	c.L.Lock()
 }
 
 // Signal wakes one goroutine waiting on c, if there is any.
@@ -47,6 +66,16 @@ func (c *Cond) Wait() {
 // It is allowed but not required for the caller to hold c.L
 // during the call.
 func (c *Cond) Signal() {
+	<-c.mx
+
+	if len(c.waiters) != 0 {
+		ch := c.waiters[0]
+		c.waiters = c.waiters[1:]
+
+		close(ch)
+	}
+
+	c.mx <- struct{}{}
 }
 
 // Broadcast wakes all goroutines waiting on c.
@@ -54,4 +83,12 @@ func (c *Cond) Signal() {
 // It is allowed but not required for the caller to hold c.L
 // during the call.
 func (c *Cond) Broadcast() {
+	<-c.mx
+
+	for _, w := range c.waiters {
+		close(w)
+	}
+
+	c.waiters = nil
+	c.mx <- struct{}{}
 }
