@@ -12,11 +12,21 @@ package rwmutex
 // recursive read locking. This is to ensure that the lock eventually becomes
 // available; a blocked Lock call excludes new readers from acquiring the
 // lock.
-type RWMutex struct{}
+type RWMutex struct {
+	rw chan struct{}
+	mx chan struct{}
+	r  int
+}
 
 // New creates *RWMutex.
 func New() *RWMutex {
-	return nil
+	m := &RWMutex{
+		rw: make(chan struct{}, 1),
+		mx: make(chan struct{}, 1),
+		r:  0}
+	m.rw <- struct{}{}
+	m.mx <- struct{}{}
+	return m
 }
 
 // RLock locks rw for reading.
@@ -25,6 +35,12 @@ func New() *RWMutex {
 // call excludes new readers from acquiring the lock. See the
 // documentation on the RWMutex type.
 func (rw *RWMutex) RLock() {
+	<-rw.mx
+	rw.r++
+	if rw.r == 1 {
+		<-rw.rw
+	}
+	rw.mx <- struct{}{}
 }
 
 // RUnlock undoes a single RLock call;
@@ -32,12 +48,19 @@ func (rw *RWMutex) RLock() {
 // It is a run-time error if rw is not locked for reading
 // on entry to RUnlock.
 func (rw *RWMutex) RUnlock() {
+	<-rw.mx
+	rw.r--
+	if rw.r == 0 {
+		rw.rw <- struct{}{}
+	}
+	rw.mx <- struct{}{}
 }
 
 // Lock locks rw for writing.
 // If the lock is already locked for reading or writing,
 // Lock blocks until the lock is available.
 func (rw *RWMutex) Lock() {
+	<-rw.rw
 }
 
 // Unlock unlocks rw for writing. It is a run-time error if rw is
@@ -47,4 +70,5 @@ func (rw *RWMutex) Lock() {
 // goroutine. One goroutine may RLock (Lock) a RWMutex and then
 // arrange for another goroutine to RUnlock (Unlock) it.
 func (rw *RWMutex) Unlock() {
+	rw.rw <- struct{}{}
 }
