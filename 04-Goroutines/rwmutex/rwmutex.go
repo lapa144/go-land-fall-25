@@ -23,9 +23,12 @@ func New() *RWMutex {
 	m := &RWMutex{
 		rw: make(chan struct{}, 1),
 		mx: make(chan struct{}, 1),
-		r:  0}
+		r:  0,
+	}
 	m.rw <- struct{}{}
+
 	m.mx <- struct{}{}
+
 	return m
 }
 
@@ -36,10 +39,12 @@ func New() *RWMutex {
 // documentation on the RWMutex type.
 func (rw *RWMutex) RLock() {
 	<-rw.mx
+
 	rw.r++
 	if rw.r == 1 {
 		<-rw.rw
 	}
+
 	rw.mx <- struct{}{}
 }
 
@@ -49,10 +54,12 @@ func (rw *RWMutex) RLock() {
 // on entry to RUnlock.
 func (rw *RWMutex) RUnlock() {
 	<-rw.mx
+
 	rw.r--
 	if rw.r == 0 {
 		rw.rw <- struct{}{}
 	}
+
 	rw.mx <- struct{}{}
 }
 
