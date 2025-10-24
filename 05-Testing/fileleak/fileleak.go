@@ -28,7 +28,7 @@ func VerifyNone(t testingT) {
 		}
 
 		for fd, target := range now {
-			if _, ok := base[fd]; !ok {
+			if baseTarget, ok := base[fd]; !ok || baseTarget != target {
 				t.Errorf("fileleak: leaked fd %d -> %s", fd, target)
 			}
 		}
