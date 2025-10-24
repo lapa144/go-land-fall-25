@@ -2,47 +2,50 @@
 
 package testequal
 
-import (
-	"bytes"
-	"fmt"
-	"reflect"
-)
-
-// AssertEqual checks that expected and actual are equal.
-// Marks caller function as having failed but continues execution.
-// Returns true iff arguments are equal.
 func AssertEqual(t T, expected, actual interface{}, msgAndArgs ...interface{}) bool {
 	t.Helper()
 
-	supported, eq := equalSupported(expected, actual)
-
-	ok := supported && eq
-	if !ok {
-		t.Errorf("not equal:\n\texpected: %v\n\tactual  : %v%s",
-			expected, actual, formatUserMsg(msgAndArgs...))
+	if eq(expected, actual) {
+		return true
 	}
 
-	return ok
+	t.Errorf("not equal:\n\texpected: %v\n\tactual  : %v", expected, actual)
+
+	if len(msgAndArgs) > 0 {
+		if fmtStr, ok := msgAndArgs[0].(string); ok {
+			t.Errorf(fmtStr, msgAndArgs[1:]...)
+		} else {
+			t.Errorf("%v", msgAndArgs...)
+		}
+	} else {
+		t.Errorf("message : ")
+	}
+
+	return false
 }
 
-// AssertNotEqual checks that expected and actual are not equal.
-// Marks caller function as having failed but continues execution.
-// Returns true iff arguments are not equal.
 func AssertNotEqual(t T, expected, actual interface{}, msgAndArgs ...interface{}) bool {
 	t.Helper()
 
-	supported, eq := equalSupported(expected, actual)
-
-	ok := !supported || !eq
-	if !ok {
-		t.Errorf("equal:\n\texpected: %v\n\tactual  : %v%s",
-			expected, actual, formatUserMsg(msgAndArgs...))
+	if !eq(expected, actual) {
+		return true
 	}
 
-	return ok
+	t.Errorf("equal:\n\texpected: %v\n\tactual  : %v", expected, actual)
+
+	if len(msgAndArgs) > 0 {
+		if fmtStr, ok := msgAndArgs[0].(string); ok {
+			t.Errorf(fmtStr, msgAndArgs[1:]...)
+		} else {
+			t.Errorf("%v", msgAndArgs...)
+		}
+	} else {
+		t.Errorf("message : ")
+	}
+
+	return false
 }
 
-// RequireEqual does the same as AssertEqual but fails caller test immediately.
 func RequireEqual(t T, expected, actual interface{}, msgAndArgs ...interface{}) {
 	t.Helper()
 
@@ -51,7 +54,6 @@ func RequireEqual(t T, expected, actual interface{}, msgAndArgs ...interface{}) 
 	}
 }
 
-// RequireNotEqual does the same as AssertNotEqual but fails caller test immediately.
 func RequireNotEqual(t T, expected, actual interface{}, msgAndArgs ...interface{}) {
 	t.Helper()
 
@@ -60,100 +62,122 @@ func RequireNotEqual(t T, expected, actual interface{}, msgAndArgs ...interface{
 	}
 }
 
-func formatUserMsg(msgAndArgs ...interface{}) string {
-	if len(msgAndArgs) == 0 {
-		return ""
-	}
-
-	if format, ok := msgAndArgs[0].(string); ok {
-		if len(msgAndArgs) > 1 {
-			return "\n\tmessage : " + fmt.Sprintf(format, msgAndArgs[1:]...)
-		}
-
-		return "\n\tmessage : " + format
-	}
-
-	return "\n\tmessage : " + fmt.Sprint(msgAndArgs...)
-}
-
-// equalSupported returns (supported, equal) for a restricted set of types.
-func equalSupported(a, b interface{}) (bool, bool) {
-	if a == nil || b == nil {
-		return true, a == b
-	}
-
-	ta, tb := reflect.TypeOf(a), reflect.TypeOf(b)
-	if ta != tb {
-		return false, false
-	}
-
-	switch va := a.(type) {
-	case int:
-		return true, va == b.(int)
-	case int8:
-		return true, va == b.(int8)
-	case int16:
-		return true, va == b.(int16)
-	case int32:
-		return true, va == b.(int32)
-	case int64:
-		return true, va == b.(int64)
-	case uint8:
-		return true, va == b.(uint8)
-	case uint16:
-		return true, va == b.(uint16)
-	case uint32:
-		return true, va == b.(uint32)
-	case uint64:
-		return true, va == b.(uint64)
+func eq(a, b interface{}) bool {
+	switch ea := a.(type) {
 	case string:
-		return true, va == b.(string)
+		eb, ok := b.(string)
+		return ok && ea == eb
+
+	case int:
+		eb, ok := b.(int)
+		return ok && ea == eb
+	case int8:
+		eb, ok := b.(int8)
+		return ok && ea == eb
+	case int16:
+		eb, ok := b.(int16)
+		return ok && ea == eb
+	case int32:
+		eb, ok := b.(int32)
+		return ok && ea == eb
+	case int64:
+		eb, ok := b.(int64)
+		return ok && ea == eb
+
+	case uint:
+		eb, ok := b.(uint)
+		return ok && ea == eb
+	case uint8:
+		eb, ok := b.(uint8)
+		return ok && ea == eb
+	case uint16:
+		eb, ok := b.(uint16)
+		return ok && ea == eb
+	case uint32:
+		eb, ok := b.(uint32)
+		return ok && ea == eb
+	case uint64:
+		eb, ok := b.(uint64)
+		return ok && ea == eb
 
 	case []int:
-		vb := b.([]int)
-		if (va == nil) != (vb == nil) {
-			return true, false
+		eb, ok := b.([]int)
+		if !ok {
+			return false
 		}
 
-		if len(va) != len(vb) {
-			return true, false
+		if (ea == nil) != (eb == nil) {
+			return false
 		}
 
-		for i := range va {
-			if va[i] != vb[i] {
-				return true, false
+		if ea == nil {
+			return true
+		}
+
+		if len(ea) != len(eb) {
+			return false
+		}
+
+		for i := range ea {
+			if ea[i] != eb[i] {
+				return false
 			}
 		}
 
-		return true, true
+		return true
 
 	case []byte:
-		vb := b.([]byte)
-		if (va == nil) != (vb == nil) {
-			return true, false
+		eb, ok := b.([]byte)
+		if !ok {
+			return false
 		}
 
-		return true, bytes.Equal(va, vb)
-
-	case map[string]string:
-		vb := b.(map[string]string)
-		if (va == nil) != (vb == nil) {
-			return true, false
+		if (ea == nil) != (eb == nil) {
+			return false
 		}
 
-		if len(va) != len(vb) {
-			return true, false
+		if ea == nil {
+			return true
 		}
 
-		for k, v := range va {
-			v2, ok := vb[k]
-			if !ok || v2 != v {
-				return true, false
+		if len(ea) != len(eb) {
+			return false
+		}
+
+		for i := range ea {
+			if ea[i] != eb[i] {
+				return false
 			}
 		}
 
-		return true, true
+		return true
+
+	case map[string]string:
+		eb, ok := b.(map[string]string)
+		if !ok {
+			return false
+		}
+
+		if (ea == nil) != (eb == nil) {
+			return false
+		}
+
+		if ea == nil {
+			return true
+		}
+
+		if len(ea) != len(eb) {
+			return false
+		}
+
+		for k, v := range ea {
+			if eb[k] != v {
+				return false
+			}
+		}
+
+		return true
 	}
 
-	return false, false
+	return false
 }
