@@ -77,7 +77,6 @@ func formatUserMsg(msgAndArgs ...interface{}) string {
 }
 
 // equalSupported returns (supported, equal) for a restricted set of types.
-// Unsupported types are treated as "not equal" for AssertEqual and "not equal (success)" for AssertNotEqual.
 func equalSupported(a, b interface{}) (bool, bool) {
 	if a == nil || b == nil {
 		return true, a == b
