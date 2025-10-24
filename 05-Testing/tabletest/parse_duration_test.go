@@ -46,6 +46,9 @@ func TestParseDuration(t *testing.T) {
 		{name: "overflow multiply hour", in: "2562048h", errSub: "invalid duration"},
 		{name: "overflow on sum", in: "9223372036854775806ns2ns", errSub: "invalid duration"},
 		{name: "ns simple", in: "42ns", want: 42 * time.Nanosecond},
+		{name: "micro Greek mu", in: "10μs", want: 10 * time.Microsecond},
+		{name: "plus zero", in: "+0", want: 0},
+		{name: "fraction long overflow", in: "0.123456789012345678901234567890ns", want: 0},
 	}
 
 	for _, tt := range tests {
