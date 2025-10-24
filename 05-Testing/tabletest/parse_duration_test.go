@@ -67,12 +67,14 @@ func TestParseDuration(t *testing.T) {
 						tt.errSub,
 					)
 				}
+
 				return
 			}
 
 			if err != nil {
 				t.Fatalf("ParseDuration(%q) unexpected error: %v", tt.in, err)
 			}
+
 			if got != tt.want {
 				t.Fatalf("ParseDuration(%q) = %v, want %v", tt.in, got, tt.want)
 			}
