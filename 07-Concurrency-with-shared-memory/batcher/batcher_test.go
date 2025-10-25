@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"gitlab.com/slon/shad-go/06-Concurrency-with-shared-memory/batcher/slow"
+	"gitlab.com/slon/shad-go/07-Concurrency-with-shared-memory/batcher/slow"
 	"go.uber.org/goleak"
 )
 

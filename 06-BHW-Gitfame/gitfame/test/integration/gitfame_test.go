@@ -15,7 +15,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-const importPath = "gitlab.com/slon/shad-go/gitfame/cmd/gitfame"
+const importPath = "gitlab.com/slon/shad-go/06-BHW-Gitfame/gitfame/cmd/gitfame"
 
 var binCache testtool.BinCache
 

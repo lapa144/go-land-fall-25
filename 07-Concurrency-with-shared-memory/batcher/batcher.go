@@ -2,7 +2,7 @@
 
 package batcher
 
-import "gitlab.com/slon/shad-go/06-Concurrency-with-shared-memory/batcher/slow"
+import "gitlab.com/slon/shad-go/07-Concurrency-with-shared-memory/batcher/slow"
 
 type Batcher struct{}
 

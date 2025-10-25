@@ -63,8 +63,8 @@ import (
 	"flag"
 	"log"
 
-	"gitlab.com/slon/shad-go/gitfame/configs"
-	"gitlab.com/slon/shad-go/gitfame/internal"
+	"gitlab.com/slon/shad-go/06-BHW-Gitfame/gitfame/configs"
+	"gitlab.com/slon/shad-go/06-BHW-Gitfame/gitfame/internal"
 
 	"github.com/spf13/pflag"
 
@@ -81,8 +81,8 @@ import (
 
 	"github.com/spf13/pflag"
 
-	"gitlab.com/slon/shad-go/gitfame/configs"
-	"gitlab.com/slon/shad-go/gitfame/internal"
+	"gitlab.com/slon/shad-go/06-BHW-Gitfame/gitfame/configs"
+	"gitlab.com/slon/shad-go/06-BHW-Gitfame/gitfame/internal"
 )
 ```
 
