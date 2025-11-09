@@ -11,55 +11,59 @@ import (
 type batch struct {
 	done chan struct{}
 	val  any
-	ver  uint64
 }
+
 type Batcher struct {
 	mu       sync.Mutex
 	sv       *slow.Value
 	inflight *batch
-	ver      uint64
+	next     *batch
 }
 
-func NewBatcher(v *slow.Value) *Batcher {
-	return &Batcher{sv: v}
-}
+func NewBatcher(v *slow.Value) *Batcher { return &Batcher{sv: v} }
 
-func (b *Batcher) Store(x any) {
-	b.sv.Store(x)
-	b.mu.Lock()
-	b.ver++
-	b.mu.Unlock()
-}
+func (b *Batcher) Store(x any) { b.sv.Store(x) }
 
 func (b *Batcher) Load() any {
 	b.mu.Lock()
-	target := b.ver
 
-	if cur := b.inflight; cur != nil && cur.ver >= target {
-		done := cur.done
+	if cur := b.inflight; cur != nil {
+		if b.next == nil {
+			b.next = &batch{done: make(chan struct{})}
+		}
 
+		n := b.next
 		b.mu.Unlock()
-		<-done
+		<-n.done
 
-		return cur.val
+		return n.val
 	}
 
-	bt := &batch{done: make(chan struct{}), ver: target}
-	b.inflight = bt
+	cur := &batch{done: make(chan struct{})}
+	b.inflight = cur
 	b.mu.Unlock()
 
-	val := b.sv.Load()
+	for {
+		val := b.sv.Load()
 
-	b.mu.Lock()
+		b.mu.Lock()
 
-	bt.val = val
-	close(bt.done)
+		cur.val = val
+		close(cur.done)
 
-	if b.inflight == bt {
+		if n := b.next; n != nil {
+			b.inflight = n
+			b.next = nil
+			cur = n
+
+			b.mu.Unlock()
+
+			continue
+		}
+
 		b.inflight = nil
+		b.mu.Unlock()
+
+		return val
 	}
-
-	b.mu.Unlock()
-
-	return val
 }
