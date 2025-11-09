@@ -2,6 +2,7 @@
 
 package tparallel
 
+<<<<<<< HEAD
 import "sync"
 
 type T struct {
@@ -79,4 +80,18 @@ func Run(topTests []func(t *T)) {
 	for _, tt := range tests {
 		<-tt.done
 	}
+=======
+type T struct{}
+
+func (t *T) Parallel() {
+	panic("implement me")
+}
+
+func (t *T) Run(subtest func(t *T)) {
+	panic("implement me")
+}
+
+func Run(topTests []func(t *T)) {
+	panic("implement me")
+>>>>>>> 929cfc5e1664bafdf20a58da7f3a9f4a3a7079e3
 }

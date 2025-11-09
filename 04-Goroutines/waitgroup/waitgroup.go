@@ -7,6 +7,7 @@ package waitgroup
 // goroutines to wait for. Then each of the goroutines
 // runs and calls Done when finished. At the same time,
 // Wait can be used to block until all goroutines have finished.
+<<<<<<< HEAD
 type WaitGroup struct {
 	n    int
 	done chan struct{}
@@ -26,6 +27,13 @@ func New() *WaitGroup {
 		done: ch,
 		mx:   mx,
 	}
+=======
+type WaitGroup struct{}
+
+// New creates WaitGroup.
+func New() *WaitGroup {
+	return nil
+>>>>>>> 929cfc5e1664bafdf20a58da7f3a9f4a3a7079e3
 }
 
 // Add adds delta, which may be negative, to the WaitGroup counter.
@@ -42,6 +50,7 @@ func New() *WaitGroup {
 // new Add calls must happen after all previous Wait calls have returned.
 // See the WaitGroup example.
 func (wg *WaitGroup) Add(delta int) {
+<<<<<<< HEAD
 	<-wg.mx
 	newN := wg.n + delta
 
@@ -62,19 +71,27 @@ func (wg *WaitGroup) Add(delta int) {
 	}
 
 	wg.mx <- struct{}{}
+=======
+>>>>>>> 929cfc5e1664bafdf20a58da7f3a9f4a3a7079e3
 }
 
 // Done decrements the WaitGroup counter by one.
 func (wg *WaitGroup) Done() {
+<<<<<<< HEAD
 	wg.Add(-1)
+=======
+>>>>>>> 929cfc5e1664bafdf20a58da7f3a9f4a3a7079e3
 }
 
 // Wait blocks until the WaitGroup counter is zero.
 func (wg *WaitGroup) Wait() {
+<<<<<<< HEAD
 	<-wg.mx
 
 	ch := wg.done
 	wg.mx <- struct{}{}
 
 	<-ch
+=======
+>>>>>>> 929cfc5e1664bafdf20a58da7f3a9f4a3a7079e3
 }

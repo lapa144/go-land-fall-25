@@ -12,6 +12,7 @@ package rwmutex
 // recursive read locking. This is to ensure that the lock eventually becomes
 // available; a blocked Lock call excludes new readers from acquiring the
 // lock.
+<<<<<<< HEAD
 type RWMutex struct {
 	rw chan struct{}
 	mx chan struct{}
@@ -30,6 +31,13 @@ func New() *RWMutex {
 	m.mx <- struct{}{}
 
 	return m
+=======
+type RWMutex struct{}
+
+// New creates *RWMutex.
+func New() *RWMutex {
+	return nil
+>>>>>>> 929cfc5e1664bafdf20a58da7f3a9f4a3a7079e3
 }
 
 // RLock locks rw for reading.
@@ -38,6 +46,7 @@ func New() *RWMutex {
 // call excludes new readers from acquiring the lock. See the
 // documentation on the RWMutex type.
 func (rw *RWMutex) RLock() {
+<<<<<<< HEAD
 	<-rw.mx
 
 	rw.r++
@@ -46,6 +55,8 @@ func (rw *RWMutex) RLock() {
 	}
 
 	rw.mx <- struct{}{}
+=======
+>>>>>>> 929cfc5e1664bafdf20a58da7f3a9f4a3a7079e3
 }
 
 // RUnlock undoes a single RLock call;
@@ -53,6 +64,7 @@ func (rw *RWMutex) RLock() {
 // It is a run-time error if rw is not locked for reading
 // on entry to RUnlock.
 func (rw *RWMutex) RUnlock() {
+<<<<<<< HEAD
 	<-rw.mx
 
 	rw.r--
@@ -61,13 +73,18 @@ func (rw *RWMutex) RUnlock() {
 	}
 
 	rw.mx <- struct{}{}
+=======
+>>>>>>> 929cfc5e1664bafdf20a58da7f3a9f4a3a7079e3
 }
 
 // Lock locks rw for writing.
 // If the lock is already locked for reading or writing,
 // Lock blocks until the lock is available.
 func (rw *RWMutex) Lock() {
+<<<<<<< HEAD
 	<-rw.rw
+=======
+>>>>>>> 929cfc5e1664bafdf20a58da7f3a9f4a3a7079e3
 }
 
 // Unlock unlocks rw for writing. It is a run-time error if rw is
@@ -77,5 +94,8 @@ func (rw *RWMutex) Lock() {
 // goroutine. One goroutine may RLock (Lock) a RWMutex and then
 // arrange for another goroutine to RUnlock (Unlock) it.
 func (rw *RWMutex) Unlock() {
+<<<<<<< HEAD
 	rw.rw <- struct{}{}
+=======
+>>>>>>> 929cfc5e1664bafdf20a58da7f3a9f4a3a7079e3
 }

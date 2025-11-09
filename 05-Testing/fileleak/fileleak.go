@@ -2,18 +2,22 @@
 
 package fileleak
 
+<<<<<<< HEAD
 import (
 	"os"
 	"path/filepath"
 	"strconv"
 )
 
+=======
+>>>>>>> 929cfc5e1664bafdf20a58da7f3a9f4a3a7079e3
 type testingT interface {
 	Errorf(msg string, args ...interface{})
 	Cleanup(func())
 }
 
 func VerifyNone(t testingT) {
+<<<<<<< HEAD
 	base, err := scanFDs()
 	if err != nil {
 		t.Errorf("fileleak: failed to scan fds at start: %v", err)
@@ -61,4 +65,7 @@ func scanFDs() (map[int]string, error) {
 	}
 
 	return out, nil
+=======
+	panic("implement me")
+>>>>>>> 929cfc5e1664bafdf20a58da7f3a9f4a3a7079e3
 }
