@@ -16,7 +16,7 @@ import (
 	"gitlab.com/slon/shad-go/tools/testtool"
 )
 
-const importPath = "gitlab.com/slon/shad-go/urlshortener"
+const importPath = "gitlab.com/slon/shad-go/08-HTTP/urlshortener"
 
 var binCache testtool.BinCache
 
