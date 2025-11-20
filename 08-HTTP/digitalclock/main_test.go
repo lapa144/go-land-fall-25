@@ -19,7 +19,7 @@ import (
 	"gitlab.com/slon/shad-go/tools/testtool"
 )
 
-const importPath = "gitlab.com/slon/shad-go/digitalclock"
+const importPath = "gitlab.com/slon/shad-go/08-HTTP/digitalclock"
 
 var binCache testtool.BinCache
 
