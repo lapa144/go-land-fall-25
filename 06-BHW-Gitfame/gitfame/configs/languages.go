@@ -25,6 +25,7 @@ func init() {
 		if !ok {
 			continue
 		}
+
 		name := strings.ToLower(strings.TrimSpace(nameVal))
 		if name == "" {
 			continue
@@ -41,13 +42,16 @@ func init() {
 			if !ok {
 				continue
 			}
+
 			ext := strings.TrimSpace(s)
 			if ext == "" {
 				continue
 			}
+
 			if !strings.HasPrefix(ext, ".") {
 				ext = "." + ext
 			}
+
 			extSet[ext] = struct{}{}
 		}
 
@@ -89,6 +93,7 @@ func ExtensionsForLanguages(langs []string) (extensions []string, unknown []stri
 			if ext == "" {
 				continue
 			}
+
 			extSet[ext] = struct{}{}
 		}
 	}

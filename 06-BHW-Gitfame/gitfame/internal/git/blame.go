@@ -44,6 +44,7 @@ func BlameFile(repository, revision, path string) ([]BlameChunk, error) {
 			if name, ok := authorByCommit[hash]; ok {
 				cur.AuthorName = name
 			}
+
 			if name, ok := committerByCommit[hash]; ok {
 				cur.CommitterName = name
 			}
@@ -86,6 +87,7 @@ func isBlameHeader(line string) bool {
 	if strings.HasPrefix(line, "\t") {
 		return false
 	}
+
 	fields := strings.Fields(line)
 	if len(fields) < 3 {
 		return false
@@ -101,6 +103,7 @@ func isBlameHeader(line string) bool {
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -115,5 +118,6 @@ func parseHeaderHash(line string) string {
 	if len(fields) == 0 {
 		return ""
 	}
+
 	return fields[0]
 }

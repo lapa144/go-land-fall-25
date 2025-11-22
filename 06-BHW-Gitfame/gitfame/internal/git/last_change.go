@@ -24,6 +24,7 @@ func LastChange(repository, revision, path string) (*BlameChunk, error) {
 		if strings.Contains(string(out), "fatal:") {
 			return nil, nil
 		}
+
 		return nil, fmt.Errorf("git log failed for %s: %w, output: %s",
 			path, err, strings.TrimSpace(string(out)))
 	}
@@ -42,9 +43,11 @@ func LastChange(repository, revision, path string) (*BlameChunk, error) {
 	if len(parts) > 0 {
 		chunk.CommitHash = string(parts[0])
 	}
+
 	if len(parts) > 1 {
 		chunk.AuthorName = string(parts[1])
 	}
+
 	if len(parts) > 2 {
 		chunk.CommitterName = string(parts[2])
 	}

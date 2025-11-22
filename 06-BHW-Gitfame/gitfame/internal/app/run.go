@@ -59,9 +59,11 @@ func Run(_ context.Context, cfg Config, stdout, stderr io.Writer) error {
 			if lastErr != nil {
 				return fmt.Errorf("git log failed for %s: %w", path, lastErr)
 			}
+
 			if last != nil {
 				collector.AddChunk(*last, cfg.UseCommitter)
 			}
+
 			continue
 		}
 
