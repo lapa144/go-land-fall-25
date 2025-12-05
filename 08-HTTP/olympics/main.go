@@ -371,6 +371,7 @@ func (s *Server) handleTopCountriesInYear(w http.ResponseWriter, r *http.Request
 	}
 
 	resp := make([]CountryResponse, 0, limit)
+
 	for i := 0; i < limit; i++ {
 		agg := list[i]
 		resp = append(resp, CountryResponse{
