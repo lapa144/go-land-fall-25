@@ -9,7 +9,7 @@ import (
 	"sync"
 
 	"github.com/go-chi/chi/v5"
-}
+)
 
 type Gauge struct {
 	mu  sync.Mutex
