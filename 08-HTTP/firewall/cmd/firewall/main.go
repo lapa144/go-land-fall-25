@@ -58,11 +58,15 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer f.Close()
+
+	defer func() {
+		_ = f.Close()
+	}()
 
 	var cfg Config
+
 	dec := yaml.NewDecoder(f)
-	if err := dec.Decode(&cfg); err != nil {
+	if err = dec.Decode(&cfg); err != nil && err != io.EOF {
 		log.Fatal(err)
 	}
 
@@ -82,6 +86,7 @@ func main() {
 	}
 
 	log.Printf("listening on %s, proxying to %s", *listenAddr, *serviceAddr)
+
 	if err := http.ListenAndServe(*listenAddr, proxy); err != nil {
 		log.Fatal(err)
 	}
@@ -91,12 +96,15 @@ func compileRule(r *Rule) {
 	for _, p := range r.ForbiddenUserAgents {
 		r.forbiddenUserAgentsRe = append(r.forbiddenUserAgentsRe, regexp.MustCompile(p))
 	}
+
 	for _, p := range r.ForbiddenHeaders {
 		r.forbiddenHeadersRe = append(r.forbiddenHeadersRe, regexp.MustCompile(p))
 	}
+
 	for _, p := range r.ForbiddenRequestRe {
 		r.forbiddenRequestReRe = append(r.forbiddenRequestReRe, regexp.MustCompile(p))
 	}
+
 	for _, p := range r.ForbiddenResponseRe {
 		r.forbiddenResponseReRe = append(r.forbiddenResponseReRe, regexp.MustCompile(p))
 	}
@@ -106,20 +114,26 @@ func (t *firewallTransport) RoundTrip(req *http.Request) (*http.Response, error)
 	rules := t.matchingRules(req.URL.Path)
 
 	var reqBody []byte
+
 	if len(rules) > 0 && needRequestBody(rules, req) {
 		data, err := io.ReadAll(req.Body)
 		if err != nil {
 			if req.Body != nil {
 				_ = req.Body.Close()
 			}
+
 			return forbiddenResponse(req), nil
 		}
+
 		reqBody = data
+
 		if req.Body != nil {
 			_ = req.Body.Close()
 		}
+
 		req.Body = io.NopCloser(bytes.NewReader(reqBody))
 		req.ContentLength = int64(len(reqBody))
+
 		if len(reqBody) > 0 {
 			req.Header.Set("Content-Length", strconv.Itoa(len(reqBody)))
 		} else {
@@ -131,6 +145,7 @@ func (t *firewallTransport) RoundTrip(req *http.Request) (*http.Response, error)
 		if req.Body != nil {
 			_ = req.Body.Close()
 		}
+
 		return forbiddenResponse(req), nil
 	}
 
@@ -145,6 +160,7 @@ func (t *firewallTransport) RoundTrip(req *http.Request) (*http.Response, error)
 
 	if isResponseHeaderBlocked(rules, resp) {
 		_ = resp.Body.Close()
+
 		return forbiddenResponse(req), nil
 	}
 
@@ -156,8 +172,10 @@ func (t *firewallTransport) RoundTrip(req *http.Request) (*http.Response, error)
 	respBody, err := io.ReadAll(resp.Body)
 	if err != nil {
 		_ = resp.Body.Close()
+
 		return forbiddenResponse(req), nil
 	}
+
 	_ = resp.Body.Close()
 
 	if isResponseBodyBlocked(rules, respBody) {
@@ -166,6 +184,7 @@ func (t *firewallTransport) RoundTrip(req *http.Request) (*http.Response, error)
 
 	resp.Body = io.NopCloser(bytes.NewReader(respBody))
 	resp.ContentLength = int64(len(respBody))
+
 	if len(respBody) > 0 {
 		resp.Header.Set("Content-Length", strconv.Itoa(len(respBody)))
 	} else {
@@ -177,12 +196,15 @@ func (t *firewallTransport) RoundTrip(req *http.Request) (*http.Response, error)
 
 func (t *firewallTransport) matchingRules(path string) []*Rule {
 	var res []*Rule
+
 	for i := range t.rules {
 		r := &t.rules[i]
+
 		if r.Endpoint == "" || r.Endpoint == path {
 			res = append(res, r)
 		}
 	}
+
 	return res
 }
 
@@ -191,10 +213,12 @@ func needRequestBody(rules []*Rule, req *http.Request) bool {
 		if len(r.forbiddenRequestReRe) > 0 {
 			return true
 		}
+
 		if r.MaxRequestLengthBytes > 0 && req.ContentLength <= 0 {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -208,24 +232,29 @@ func isRequestBlocked(rules []*Rule, req *http.Request, body []byte) bool {
 				return true
 			}
 		}
+
 		for _, re := range r.forbiddenHeadersRe {
 			if re.MatchString(headers) {
 				return true
 			}
 		}
+
 		for _, name := range r.RequiredHeaders {
 			if req.Header.Get(name) == "" {
 				return true
 			}
 		}
+
 		if r.MaxRequestLengthBytes > 0 {
 			if req.ContentLength > 0 && req.ContentLength > r.MaxRequestLengthBytes {
 				return true
 			}
+
 			if req.ContentLength <= 0 && body != nil && int64(len(body)) > r.MaxRequestLengthBytes {
 				return true
 			}
 		}
+
 		if len(r.forbiddenRequestReRe) > 0 && body != nil {
 			for _, re := range r.forbiddenRequestReRe {
 				if re.Match(body) {
@@ -240,15 +269,18 @@ func isRequestBlocked(rules []*Rule, req *http.Request, body []byte) bool {
 
 func isResponseHeaderBlocked(rules []*Rule, resp *http.Response) bool {
 	for _, r := range rules {
-		if r.MaxResponseLengthBytes > 0 && resp.ContentLength > 0 && resp.ContentLength > r.MaxResponseLengthBytes {
+		if r.MaxResponseLengthBytes > 0 && resp.ContentLength > 0 &&
+			resp.ContentLength > r.MaxResponseLengthBytes {
 			return true
 		}
+
 		for _, code := range r.ForbiddenResponseCodes {
 			if resp.StatusCode == code {
 				return true
 			}
 		}
 	}
+
 	return false
 }
 
@@ -257,10 +289,12 @@ func needResponseBody(rules []*Rule, resp *http.Response) bool {
 		if len(r.forbiddenResponseReRe) > 0 {
 			return true
 		}
+
 		if r.MaxResponseLengthBytes > 0 && resp.ContentLength <= 0 {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -269,17 +303,20 @@ func isResponseBodyBlocked(rules []*Rule, body []byte) bool {
 		if r.MaxResponseLengthBytes > 0 && int64(len(body)) > r.MaxResponseLengthBytes {
 			return true
 		}
+
 		for _, re := range r.forbiddenResponseReRe {
 			if re.Match(body) {
 				return true
 			}
 		}
 	}
+
 	return false
 }
 
 func headerSnapshot(h http.Header) string {
 	var buf bytes.Buffer
+
 	for k, vs := range h {
 		for _, v := range vs {
 			buf.WriteString(k)
@@ -288,14 +325,17 @@ func headerSnapshot(h http.Header) string {
 			buf.WriteString("\n")
 		}
 	}
+
 	return buf.String()
 }
 
 func forbiddenResponse(req *http.Request) *http.Response {
 	body := []byte("Forbidden")
+
 	hdr := make(http.Header)
 	hdr.Set("Content-Type", "text/plain; charset=utf-8")
 	hdr.Set("Content-Length", strconv.Itoa(len(body)))
+
 	return &http.Response{
 		Status:        "403 Forbidden",
 		StatusCode:    http.StatusForbidden,
