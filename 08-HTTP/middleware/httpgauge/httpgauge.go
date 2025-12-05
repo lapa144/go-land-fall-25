@@ -9,7 +9,7 @@ import (
 	"sync"
 
 	"github.com/go-chi/chi/v5"
-)
+}
 
 type Gauge struct {
 	mu  sync.Mutex
@@ -30,16 +30,18 @@ func (g *Gauge) Snapshot() map[string]int {
 	for k, v := range g.met {
 		out[k] = v
 	}
+
 	return out
 }
 
-func (g *Gauge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (g *Gauge) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 	snap := g.Snapshot()
 
 	keys := make([]string, 0, len(snap))
 	for k := range snap {
 		keys = append(keys, k)
 	}
+
 	sort.Strings(keys)
 
 	for _, k := range keys {
@@ -51,9 +53,11 @@ func (g *Gauge) Wrap(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			pattern := ""
+
 			if rctx := chi.RouteContext(r.Context()); rctx != nil {
 				pattern = rctx.RoutePattern()
 			}
+
 			if pattern == "" {
 				pattern = r.URL.Path
 			}

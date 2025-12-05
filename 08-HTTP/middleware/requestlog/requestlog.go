@@ -1,4 +1,4 @@
-// requestlog/requestlog.go//go:build !solution
+//go:build !solution
 
 package requestlog
 
@@ -32,6 +32,7 @@ func (s *statusRecorder) Write(b []byte) (int, error) {
 	if s.status == 0 {
 		s.status = http.StatusOK
 	}
+
 	return s.ResponseWriter.Write(b)
 }
 
@@ -53,6 +54,7 @@ func Log(l *zap.Logger) func(next http.Handler) http.Handler {
 
 			defer func() {
 				duration := time.Since(start)
+
 				statusCode := rec.status
 				if statusCode == 0 {
 					statusCode = http.StatusOK
@@ -66,16 +68,17 @@ func Log(l *zap.Logger) func(next http.Handler) http.Handler {
 						zap.Duration("duration", duration),
 						zap.Int("status_code", statusCode),
 					)
+
 					panic(recov)
-				} else {
-					l.Info("request finished",
-						zap.String("path", path),
-						zap.String("method", method),
-						zap.String("request_id", reqID),
-						zap.Duration("duration", duration),
-						zap.Int("status_code", statusCode),
-					)
 				}
+
+				l.Info("request finished",
+					zap.String("path", path),
+					zap.String("method", method),
+					zap.String("request_id", reqID),
+					zap.Duration("duration", duration),
+					zap.Int("status_code", statusCode),
+				)
 			}()
 
 			next.ServeHTTP(rec, r)

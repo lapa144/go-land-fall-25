@@ -18,7 +18,6 @@ type ctxKey struct{}
 
 func ContextUser(ctx context.Context) (*User, bool) {
 	u, ok := ctx.Value(ctxKey{}).(*User)
-
 	return u, ok
 }
 
@@ -50,8 +49,10 @@ func CheckAuth(checker TokenChecker) func(next http.Handler) http.Handler {
 				} else {
 					http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 				}
+
 				return
 			}
+
 			if user == nil {
 				http.Error(w, http.StatusText(http.StatusUnauthorized), http.StatusUnauthorized)
 				return
