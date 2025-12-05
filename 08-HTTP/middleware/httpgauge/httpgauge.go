@@ -12,13 +12,13 @@ import (
 )
 
 type Gauge struct {
-	mu   sync.Mutex
-	data map[string]int
+	mu  sync.Mutex
+	met map[string]int
 }
 
 func New() *Gauge {
 	return &Gauge{
-		data: make(map[string]int),
+		met: make(map[string]int),
 	}
 }
 
@@ -26,8 +26,8 @@ func (g *Gauge) Snapshot() map[string]int {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
-	out := make(map[string]int, len(g.data))
-	for k, v := range g.data {
+	out := make(map[string]int, len(g.met))
+	for k, v := range g.met {
 		out[k] = v
 	}
 	return out
@@ -49,18 +49,20 @@ func (g *Gauge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func (g *Gauge) Wrap(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			pattern := ""
+			if rctx := chi.RouteContext(r.Context()); rctx != nil {
+				pattern = rctx.RoutePattern()
+			}
+			if pattern == "" {
+				pattern = r.URL.Path
+			}
+
+			g.mu.Lock()
+			g.met[pattern]++
+			g.mu.Unlock()
+		}()
+
 		next.ServeHTTP(w, r)
-
-		pattern := ""
-		if rctx := chi.RouteContext(r.Context()); rctx != nil {
-			pattern = rctx.RoutePattern()
-		}
-		if pattern == "" {
-			pattern = r.URL.Path
-		}
-
-		g.mu.Lock()
-		g.data[pattern]++
-		g.mu.Unlock()
 	})
 }
