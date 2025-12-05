@@ -18,6 +18,7 @@ type ctxKey struct{}
 
 func ContextUser(ctx context.Context) (*User, bool) {
 	u, ok := ctx.Value(ctxKey{}).(*User)
+
 	return u, ok
 }
 
