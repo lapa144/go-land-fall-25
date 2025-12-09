@@ -1,0 +1,228 @@
+Go Runtime Internals
+Лекция 12.1
+
+Максим Иванов
+
+* Go runtime
+
+- Compiler
+- GC
+- Scheduler
+
+* Compiler
+
+- Inlining
+- Escape Analysis `-m=1` `-m=2`
+- Bound Check Elimination
+- Call ABI
+- ASM
+
+* Compiler Inlining
+
+.code inline/main.go
+
+    > go build -o /dev/null -gcflags=-m=1 ./inline/
+    # gitlab.com/slon/shad-go/lectures/11-runtime/inline
+    ./main.go:7:6: can inline F
+    ./main.go:11:6: can inline main
+    ./main.go:12:11: inlining call to F
+
+[[https://godbolt.org/][Compiler Explorer (godbolt.org)]] - можно посмотреть ассемблерный код Go
+
+* Inline и stacktrace
+
+Inline не ломает stacktrace - инлайненные функции видны в стеке:
+
+.code stacktrace/main.go /func inlined/,/^}/
+
+    > go run .
+    main.showStack
+        .../stacktrace/main.go:14
+    main.inlined          <- функция заинлайнена, но видна в стеке!
+        .../stacktrace/main.go:9
+    main.main
+        .../stacktrace/main.go:27
+
+* Compiler Escape Analysis
+
+.code escape/main.go
+
+    > go build -o /dev/null -gcflags=-m=2 ./escape/
+    # gitlab.com/slon/shad-go/lectures/11-runtime/escape
+    escape/main.go:13:6: p1 escapes to heap:
+    escape/main.go:13:6:   flow: {heap} = &{storage for p1}:
+    escape/main.go:13:6:     from p1 (spill) at escape/main.go:13:6
+    escape/main.go:13:6:     from g = p1 (assign) at escape/main.go:13:4
+    escape/main.go:6:12: make([]byte, 10) does not escape
+    escape/main.go:13:6: p1 escapes to heap
+
+* Compiler Bound Check Elimination
+
+.code bce/main.go
+
+* GC
+
+- Finalizer
+- Knobs `GOGC`
+- sync.Pool
+- STW
+- Mark Assist
+- Write Barrier
+- Stack Growth
+
+* GC Finalizer
+
+.code finalizer/noleak.go /func openFile/,/^}/
+
+* Finalizer: забыли закрыть файл
+
+Если не закрыть файл явно, finalizer закроет его автоматически:
+
+.code finalizer/noleak.go /func openFile/,/^}/
+
+    > go run noleak.go
+    Opened file: /dev/null
+    Opened file: /dev/null
+    Opened file: /dev/null
+    Done
+
+Но лучше всегда закрывать явно через `defer`!
+
+* GC Finalizer
+
+.code gc/main.go
+
+* Finalizer: SetFinalizer в os.File
+
+`os.File` использует `SetFinalizer` для автоматического закрытия:
+
+.code finalizer/with_finalizer.go /START OMIT/,/END OMIT/
+
+    > go run with_finalizer.go
+    Explicit close: /dev/null
+    Finalizer: closing /dev/null
+
+f2 закрылся явно, f1 закрылся через finalizer
+
+* Finalizer: отмена при Close
+
+При явном `Close()` нужно отменить finalizer через `SetFinalizer(f, nil)`:
+
+.code finalizer/with_finalizer.go /func .* Close/,/^}/
+
+Иначе finalizer вызовется повторно и попытается закрыть уже закрытый файл!
+
+* GC Knobs
+
+В Java ~200+ параметров для настройки GC:
+`-XX:MaxGCPauseMillis`, `-XX:GCTimeRatio`, `-XX:NewRatio`, `-XX:SurvivorRatio`, etc.
+
+В Go всего *один* основной параметр: `GOGC`
+
+* GC Trigger
+
+.image gogc.png
+
+* GOGC - что это?
+
+`GOGC` - процент роста heap'а перед следующей сборкой мусора
+
+- `GOGC=100` (по умолчанию) - GC запускается когда heap вырос в 2 раза
+- `GOGC=200` - GC запускается когда heap вырос в 3 раза
+- `GOGC=50` - GC запускается когда heap вырос в 1.5 раза
+- `GOGC=off` - отключить GC (только для тестов!)
+
+Формула: `next_gc = live_heap_size * (1 + GOGC/100)`
+
+* GOMEMLIMIT
+
+С Go 1.19 добавлен `GOMEMLIMIT` - мягкий лимит памяти:
+
+- `GOMEMLIMIT=1GiB` - Go попытается не превышать 1GB
+- GC будет запускаться чаще чтобы держаться в пределах лимита
+- Полезно в контейнерах с ограниченной памятью
+
+Пример: `GOGC=100 GOMEMLIMIT=2GiB ./myapp`
+
+* GC Sync Pool
+
+.code pool/main.go /START OMIT/,/END OMIT/
+
+* GC Mark & Sweep
+
+.image mark.png _ 900
+.image sweep.png _ 900
+
+* Concurrent GC
+
+.image concurrentgc.png _ 900
+
+* GC: Concurrent, не STW!
+
+Go GC работает **concurrent** - параллельно с программой, почти без остановок
+
+Старые GC (Java до G1): полная остановка программы на десятки/сотни мс
+Go GC: работает параллельно, минимальные паузы
+
+Короткие STW паузы только для:
+  - Sweep Termination (~10-100 мкс) - финализация предыдущей сборки
+  - Mark Termination (~100 мкс - 1 мс) - завершение фазы маркировки
+
+99% времени GC работает параллельно с программой!
+
+* GC: Mark Assist & Write Barrier
+
+*Mark Assist* - горутины помогают GC во время аллокаций:
+- Если программа аллоцирует слишком быстро, горутина останавливается
+- Помогает GC маркировать объекты чтобы не отстать
+- Предотвращает out-of-memory
+
+*Write Barrier* - проверка при записи указателя:
+- Отслеживает изменения между объектами во время concurrent GC
+- Включается только во время фазы маркировки
+- Небольшой overhead (~10-30% на запись указателей)
+
+* Stack Growth
+
+Go стеки растут динамически:
+
+- Начальный размер стека: 2KB (очень мало!)
+- При переполнении: выделяется новый стек (в 2 раза больше), копируется содержимое
+- Stack shrinking: уменьшение стека когда он слишком большой
+- Позволяет иметь миллионы горутин с минимальным overhead
+
+* Scheduler
+
+- G, M, P model
+- Global Run Queue, Local Run Queue
+- Knobs `GOMAXPROCS`
+- cgo & system call
+- runtime.LockOsThread
+
+* Go Scheduler
+
+.image gmp.png _ 600
+
+* runtime
+
+- stacktraces
+- mem stats
+- runtime/debug
+- gc stats
+
+* Tools
+
+- delve
+- gdb
+- runtime/pprof
+- net/http/pprof
+
+* net/http/pprof
+
+.code pprof/main.go /START OMIT/,/END OMIT/
+
+* pprof model
+
+- profile.pb.gz - list of samples
+- sample = stack + tags + counters
+- pprof = filter + visualize samples
