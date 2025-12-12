@@ -1,0 +1,138 @@
+low-level
+Лекция 12
+
+Максим Иванов
+
+* Low Level Programming
+
+* package unsafe
+
+  import "unsafe"
+
+  fmt.Println(unsafe.Sizeof(float64(0))) // "8"
+
+- `unsafe` выглядит как обычный пакет
+- Но реализован в компиляторе
+
+* package unsafe
+
+  type Pointer *ArbitraryType
+
+- Два преобразования
+
+  *T -> unsafe.Pointer
+  unsafe.Pointer -> *T
+
+- `unsafe.Pointer` - это _настоящий_ `void*`
+
+  func Float64bits(f float64) uint64 {
+      return *(*uint64)(unsafe.Pointer(&f))
+  }
+
+* unsafe.Pointer
+
+.code unsafeptr/main.go /var/,/42/
+
+Действия с указателями должны выполняться *атомарно*.
+
+.code unsafeptr/main.go /\+wrong/,/\-wrong/
+
+Иначе сборщик мусора освободит память используемого объекта.
+
+  pT := uintptr(unsafe.Pointer(new(T))) // NOTE: wrong!
+
+* unsafe tricks
+
+  // A Builder is used to efficiently build a string using Write methods.
+  // It minimizes memory copying. The zero value is ready to use.
+  // Do not copy a non-zero Builder.
+  type Builder struct {
+      buf  []byte
+  }
+
+  // String returns the accumulated string.
+  func (b *Builder) String() string {
+      return *(*string)(unsafe.Pointer(&b.buf))
+  }
+
+  // *-----*-----*-----*
+  // * ptr * len * cap * // []byte
+  // *-----*-----*-----*
+  //
+  // *-----*-----*
+  // * ptr * len *       // string
+  // *-----*-----*
+
+* cgo
+
+- cgo - расширение go для работы с C
+- Выглядит как go
+- Код должен подчиняться строгим правилам https://pkg.go.dev/cmd/cgo
+
+* cgo
+
+.code bzip/bzip2.c /include/,/^}/
+
+* cgo
+
+.code bzip/bzip2.go /package/,/import/
+
+.code bzip/bzip2.go /type writer/,/^}/
+
+* cgo
+
+.code bzip/bzip2.go /type writer/,/^}/
+
+.code bzip/bzip2.go /func NewWriter/,/^}/
+
+* cgo
+
+.code bzip/bzip2.go /func .* Write/,/^}/
+
+* syscall
+
+- syscall заморожен
+- x/sys/unix содержит актуальные реализации системных вызовов
+- Пакет syscall предоставляет низкоуровневый интерфейс к системным вызовам
+
+* syscall example
+
+.code syscall/main.go /func main/,/^}/
+
+    > go run .
+    Process ID: 12345
+    User ID: 501, Group ID: 20
+    Written 20 bytes
+
+* x/sys/unix example
+
+Современная рекомендуемая альтернатива пакету syscall:
+
+.code unix/main.go /func main/,/^}/
+
+    > go run .
+    Process ID: 12346
+    User ID: 501, Group ID: 20
+    Written 23 bytes
+
+* Go Assembly
+
+- Go компилятор генерирует псевдо-ассемблерный код
+- Можно писать функции на ассемблере для оптимизации
+- План 9 синтаксис (не x86 asm)
+- Используется для критичных по производительности участков
+
+* Go Assembly example
+
+.code goasm/main.go
+
+.code goasm/add_amd64.s
+
+    > go run .
+    10 + 32 = 42
+
+- `TEXT` - объявление функции
+- `$0-24` - размер фрейма стека и аргументов (0 байт локальных, 24 байта аргументов)
+- `FP` - frame pointer (указатель на аргументы)
+- `a+0(FP)`, `b+8(FP)` - аргументы (int64 = 8 байт)
+- `ret+16(FP)` - возвращаемое значение

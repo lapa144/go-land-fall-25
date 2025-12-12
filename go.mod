@@ -32,6 +32,7 @@ require (
 	google.golang.org/grpc v1.54.0
 	google.golang.org/protobuf v1.33.0
 	gopkg.in/yaml.v3 v3.0.1
+	modernc.org/sqlite v1.34.4
 )
 
 require (
