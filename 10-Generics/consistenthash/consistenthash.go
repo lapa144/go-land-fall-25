@@ -47,6 +47,7 @@ func (h *ConsistentHash[N]) AddNode(n *N) {
 	if n == nil {
 		return
 	}
+
 	id := (*n).ID()
 
 	h.mu.Lock()
@@ -65,12 +66,15 @@ func (h *ConsistentHash[N]) AddNode(n *N) {
 			if _, exists := h.nodes[hv]; !exists {
 				break
 			}
+
 			hv = mix64(hv + 1)
 		}
+
 		h.keys = append(h.keys, hv)
 		h.nodes[hv] = n
 		hashes = append(hashes, hv)
 	}
+
 	h.shards[id] = hashes
 	h.sorted = false
 }
@@ -79,6 +83,7 @@ func (h *ConsistentHash[N]) RemoveNode(n *N) {
 	if n == nil {
 		return
 	}
+
 	id := (*n).ID()
 
 	h.mu.Lock()
@@ -89,38 +94,49 @@ func (h *ConsistentHash[N]) RemoveNode(n *N) {
 
 func (h *ConsistentHash[N]) GetNode(key string) *N {
 	h.mu.RLock()
+
 	if len(h.keys) == 0 {
 		h.mu.RUnlock()
 		return nil
 	}
+
 	if !h.sorted {
 		h.mu.RUnlock()
 		h.mu.Lock()
+
 		if len(h.keys) == 0 {
 			h.mu.Unlock()
 			return nil
 		}
+
 		if !h.sorted {
 			sort.Slice(h.keys, func(i, j int) bool { return h.keys[i] < h.keys[j] })
 			h.sorted = true
 		}
+
 		hv := hashWithSalt(key, 0)
+
 		idx := sort.Search(len(h.keys), func(i int) bool { return h.keys[i] >= hv })
 		if idx == len(h.keys) {
 			idx = 0
 		}
+
 		res := h.nodes[h.keys[idx]]
 		h.mu.Unlock()
+
 		return res
 	}
 
 	hv := hashWithSalt(key, 0)
+
 	idx := sort.Search(len(h.keys), func(i int) bool { return h.keys[i] >= hv })
 	if idx == len(h.keys) {
 		idx = 0
 	}
+
 	res := h.nodes[h.keys[idx]]
 	h.mu.RUnlock()
+
 	return res
 }
 
@@ -129,6 +145,7 @@ func (h *ConsistentHash[N]) removeByIDLocked(id string) {
 	if !ok || len(hashes) == 0 {
 		return
 	}
+
 	delete(h.shards, id)
 
 	for _, hv := range hashes {
@@ -138,6 +155,7 @@ func (h *ConsistentHash[N]) removeByIDLocked(id string) {
 	if len(h.nodes) == 0 {
 		h.keys = nil
 		h.sorted = true
+
 		return
 	}
 
@@ -147,6 +165,7 @@ func (h *ConsistentHash[N]) removeByIDLocked(id string) {
 			dst = append(dst, hv)
 		}
 	}
+
 	h.keys = dst
 	h.sorted = false
 }
@@ -155,6 +174,7 @@ func (h *ConsistentHash[N]) ensureCapacity(extra int) {
 	if cap(h.keys)-len(h.keys) >= extra {
 		return
 	}
+
 	newCap := len(h.keys) + extra*4
 	buf := make([]uint64, len(h.keys), newCap)
 	copy(buf, h.keys)
@@ -172,6 +192,7 @@ func hashWithSalt(s string, salt uint64) uint64 {
 
 	res := x.Sum64()
 	hashPool.Put(x)
+
 	return res
 }
 
@@ -181,6 +202,7 @@ func mix64(v uint64) uint64 {
 	v ^= v >> 27
 	v *= 0x94d049bb133111eb
 	v ^= v >> 31
+
 	return v
 }
 
