@@ -3,8 +3,6 @@
 package consistenthash
 
 import (
-	"crypto/sha1"
-	"encoding/binary"
 	"sort"
 	"strconv"
 	"sync"
@@ -103,6 +101,20 @@ func (h *ConsistentHash[N]) removeByIDLocked(id string) {
 }
 
 func hash64(s string) uint64 {
-	sum := sha1.Sum([]byte(s))
-	return binary.BigEndian.Uint64(sum[:8])
+	const offset uint64 = 14695981039346656037
+	const prime uint64 = 1099511628211
+
+	var x uint64 = offset
+	for i := 0; i < len(s); i++ {
+		x ^= uint64(s[i])
+		x *= prime
+	}
+
+	x ^= x >> 30
+	x *= 0xbf58476d1ce4e5b9
+	x ^= x >> 27
+	x *= 0x94d049bb133111eb
+	x ^= x >> 31
+
+	return x
 }
