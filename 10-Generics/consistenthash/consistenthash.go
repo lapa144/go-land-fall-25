@@ -2,25 +2,114 @@
 
 package consistenthash
 
+import (
+	"crypto/sha1"
+	"encoding/binary"
+	"sort"
+	"strconv"
+	"sync"
+)
+
 type Node interface {
-	// ID is some persistent and unique identifier
 	ID() string
 }
 
-type ConsistentHash[N Node] struct{}
+type ConsistentHash[N Node] struct {
+	replicas int
+	ring     []uint64
+	vnode    map[uint64]string
+	nodes    map[string]*N
+	mu       sync.RWMutex
+}
 
 func New[N Node]() *ConsistentHash[N] {
-	panic("implement me")
+	return &ConsistentHash[N]{
+		replicas: 200,
+		ring:     make([]uint64, 0),
+		vnode:    make(map[uint64]string),
+		nodes:    make(map[string]*N),
+	}
 }
 
 func (h *ConsistentHash[N]) AddNode(n *N) {
-	panic("implement me")
+	if n == nil {
+		return
+	}
+
+	id := (*n).ID()
+
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	if _, ok := h.nodes[id]; ok {
+		h.removeByIDLocked(id)
+	}
+
+	h.nodes[id] = n
+
+	for i := 0; i < h.replicas; i++ {
+		x := hash64(id + "#" + strconv.Itoa(i))
+		h.vnode[x] = id
+		h.ring = append(h.ring, x)
+	}
+
+	sort.Slice(h.ring, func(i, j int) bool { return h.ring[i] < h.ring[j] })
 }
 
 func (h *ConsistentHash[N]) RemoveNode(n *N) {
-	panic("implement me")
+	if n == nil {
+		return
+	}
+
+	id := (*n).ID()
+
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	h.removeByIDLocked(id)
 }
 
 func (h *ConsistentHash[N]) GetNode(key string) *N {
-	panic("implement me")
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+
+	if len(h.ring) == 0 {
+		return nil
+	}
+
+	k := hash64(key)
+
+	i := sort.Search(len(h.ring), func(i int) bool { return h.ring[i] >= k })
+	if i == len(h.ring) {
+		i = 0
+	}
+
+	id := h.vnode[h.ring[i]]
+
+	return h.nodes[id]
+}
+
+func (h *ConsistentHash[N]) removeByIDLocked(id string) {
+	if _, ok := h.nodes[id]; !ok {
+		return
+	}
+
+	delete(h.nodes, id)
+
+	nring := h.ring[:0]
+	for _, x := range h.ring {
+		if h.vnode[x] == id {
+			delete(h.vnode, x)
+			continue
+		}
+
+		nring = append(nring, x)
+	}
+
+	h.ring = nring
+}
+
+func hash64(s string) uint64 {
+	sum := sha1.Sum([]byte(s))
+	return binary.BigEndian.Uint64(sum[:8])
 }
