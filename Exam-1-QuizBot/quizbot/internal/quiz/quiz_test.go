@@ -13,6 +13,30 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// drainEvents дочитывает все события из канала до его закрытия.
+// Это необходимо в тестах, чтобы предотвратить утечки горутин.
+// В реальном приложении Telegram бот всегда читает события до конца,
+// но в тестах мы можем остановиться раньше, что приводит к зависанию
+// горутины runQuizLoop на отправке события в канал.
+func drainEvents(events <-chan QuizEvent) {
+	// Дочитываем все оставшиеся события с таймаутом
+	// Увеличиваем таймаут для тестов с long time_per_question
+	timeout := time.After(10 * time.Second)
+	for {
+		select {
+		case _, ok := <-events:
+			if !ok {
+				// Канал закрыт - это нормальное завершение
+				return
+			}
+			// Продолжаем читать события
+		case <-timeout:
+			// Таймаут - выходим (это может означать проблему, но не будем паниковать)
+			return
+		}
+	}
+}
+
 func TestLoadQuiz_Valid(t *testing.T) {
 	engine := NewEngine()
 
@@ -228,6 +252,9 @@ func TestQuizFlow_SingleParticipant(t *testing.T) {
 	events, err := engine.StartQuiz(ctx, run.ID)
 	require.NoError(t, err)
 
+	// Cleanup: дочитываем все оставшиеся события
+	defer drainEvents(events)
+
 	// Получаем первый вопрос
 	event := <-events
 	assert.Equal(t, EventTypeQuestion, event.Type)
@@ -291,6 +318,9 @@ func TestQuizFlow_MultipleParticipants(t *testing.T) {
 	events, err := engine.StartQuiz(ctx, run.ID)
 	require.NoError(t, err)
 
+	// Cleanup: дочитываем все оставшиеся события
+	defer drainEvents(events)
+
 	<-events // первый вопрос
 
 	// Все отвечают
@@ -340,6 +370,9 @@ func TestQuestionTimer_Expires(t *testing.T) {
 
 	events, err := engine.StartQuiz(ctx, run.ID)
 	require.NoError(t, err)
+
+	// Cleanup: дочитываем все оставшиеся события
+	defer drainEvents(events)
 
 	// Первый вопрос
 	event := <-events
@@ -402,6 +435,9 @@ func TestLeaderboard_Sorting(t *testing.T) {
 
 	events, err := engine.StartQuiz(ctx, run.ID)
 	require.NoError(t, err)
+
+	// Cleanup: дочитываем все оставшиеся события
+	defer drainEvents(events)
 
 	// Q1
 	<-events
@@ -473,6 +509,9 @@ func TestLeaderboard_SameScore_SortByTime(t *testing.T) {
 	events, err := engine.StartQuiz(ctx, run.ID)
 	require.NoError(t, err)
 
+	// Cleanup: дочитываем все оставшиеся события
+	defer drainEvents(events)
+
 	<-events
 
 	// fast отвечает первым
@@ -522,6 +561,9 @@ func TestExportCSV_Format(t *testing.T) {
 
 	events, err := engine.StartQuiz(ctx, run.ID)
 	require.NoError(t, err)
+
+	// Cleanup: дочитываем все оставшиеся события
+	defer drainEvents(events)
 
 	<-events
 	engine.SubmitAnswer(ctx, run.ID, 1, 0, 0)
@@ -576,6 +618,9 @@ func TestExportCSV_UTF8(t *testing.T) {
 
 	events, err := engine.StartQuiz(ctx, run.ID)
 	require.NoError(t, err)
+
+	// Cleanup: дочитываем все оставшиеся события
+	defer drainEvents(events)
 
 	<-events
 	engine.SubmitAnswer(ctx, run.ID, 1, 0, 0)
@@ -642,6 +687,9 @@ func TestSubmitAnswer_InvalidQuestionIdx(t *testing.T) {
 	events, err := engine.StartQuiz(ctx, run.ID)
 	require.NoError(t, err)
 
+	// Cleanup: дочитываем все оставшиеся события
+	defer drainEvents(events)
+
 	<-events
 
 	// Неверный индекс вопроса
@@ -672,6 +720,9 @@ func TestSubmitAnswer_InvalidAnswerIdx(t *testing.T) {
 
 	events, err := engine.StartQuiz(ctx, run.ID)
 	require.NoError(t, err)
+
+	// Cleanup: дочитываем все оставшиеся события
+	defer drainEvents(events)
 
 	<-events
 
@@ -713,6 +764,9 @@ func TestStartQuiz_NotInLobby(t *testing.T) {
 	events, err := engine.StartQuiz(ctx, run.ID)
 	require.NoError(t, err)
 
+	// Cleanup: дочитываем все оставшиеся события
+	defer drainEvents(events)
+
 	// Попытка запустить ещё раз (уже не в лобби)
 	_, err = engine.StartQuiz(ctx, run.ID)
 	assert.Error(t, err)
@@ -751,6 +805,9 @@ func TestSubmitAnswerByLetter_Basic(t *testing.T) {
 
 	events, err := engine.StartQuiz(ctx, run.ID)
 	require.NoError(t, err)
+
+	// Cleanup: дочитываем все оставшиеся события
+	defer drainEvents(events)
 
 	event := <-events
 	assert.Equal(t, EventTypeQuestion, event.Type)
@@ -799,6 +856,9 @@ func TestQuizWithTextAnswers_FullFlow(t *testing.T) {
 
 	events, err := engine.StartQuiz(ctx, run.ID)
 	require.NoError(t, err)
+
+	// Cleanup: дочитываем все оставшиеся события
+	defer drainEvents(events)
 
 	// Q1
 	<-events
