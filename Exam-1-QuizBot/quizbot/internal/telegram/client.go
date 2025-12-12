@@ -61,6 +61,11 @@ func (c *HTTPClient) DownloadFile(filePath string) ([]byte, error) {
 	panic("not implemented")
 }
 
+// SendDocument отправляет файл как документ.
+func (c *HTTPClient) SendDocument(chatID int64, fileName string, data []byte) error {
+	panic("not implemented")
+}
+
 // doRequest выполняет запрос к Telegram API.
 func (c *HTTPClient) doRequest(method string, params map[string]interface{}) (json.RawMessage, error) {
 	url := fmt.Sprintf(apiURL, c.token, method)
