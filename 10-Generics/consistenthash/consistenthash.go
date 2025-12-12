@@ -3,6 +3,7 @@
 package consistenthash
 
 import (
+	"encoding/binary"
 	"hash/maphash"
 	"sort"
 	"strconv"
@@ -14,23 +15,31 @@ type Node interface {
 }
 
 type ConsistentHash[N Node] struct {
-	replicas   int
-	seed       maphash.Seed
-	ring       []uint64
-	vnode      map[uint64]string
-	nodes      map[string]*N
-	nodeHashes map[string][]uint64
-	mu         sync.RWMutex
+	keys   []uint64
+	nodes  map[uint64]*N
+	shards map[string][]uint64
+	sorted bool
+	mu     sync.RWMutex
+}
+
+const replicas = 256
+
+var seed = maphash.MakeSeed()
+
+var hashPool = sync.Pool{
+	New: func() any {
+		var h maphash.Hash
+		h.SetSeed(seed)
+		return &h
+	},
 }
 
 func New[N Node]() *ConsistentHash[N] {
 	return &ConsistentHash[N]{
-		replicas:   200,
-		seed:       maphash.MakeSeed(),
-		ring:       make([]uint64, 0),
-		vnode:      make(map[uint64]string),
-		nodes:      make(map[string]*N),
-		nodeHashes: make(map[string][]uint64),
+		keys:   make([]uint64, 0),
+		nodes:  make(map[uint64]*N),
+		shards: make(map[string][]uint64),
+		sorted: true,
 	}
 }
 
@@ -43,29 +52,27 @@ func (h *ConsistentHash[N]) AddNode(n *N) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
-	if _, ok := h.nodes[id]; ok {
+	if _, ok := h.shards[id]; ok {
 		h.removeByIDLocked(id)
 	}
 
-	h.nodes[id] = n
+	h.ensureCapacity(replicas)
 
-	hashes := make([]uint64, 0, h.replicas)
-	for i := 0; i < h.replicas; i++ {
-		x := h.hash64(id + "#" + strconv.Itoa(i))
+	hashes := make([]uint64, 0, replicas)
+	for i := 0; i < replicas; i++ {
+		hv := hashWithSalt(id, uint64(i))
 		for {
-			owner, ok := h.vnode[x]
-			if !ok || owner == id {
+			if _, exists := h.nodes[hv]; !exists {
 				break
 			}
-			x = mix64(x + 1)
+			hv = mix64(hv + 1)
 		}
-		h.vnode[x] = id
-		h.ring = append(h.ring, x)
-		hashes = append(hashes, x)
+		h.keys = append(h.keys, hv)
+		h.nodes[hv] = n
+		hashes = append(hashes, hv)
 	}
-	h.nodeHashes[id] = hashes
-
-	sort.Slice(h.ring, func(i, j int) bool { return h.ring[i] < h.ring[j] })
+	h.shards[id] = hashes
+	h.sorted = false
 }
 
 func (h *ConsistentHash[N]) RemoveNode(n *N) {
@@ -82,56 +89,101 @@ func (h *ConsistentHash[N]) RemoveNode(n *N) {
 
 func (h *ConsistentHash[N]) GetNode(key string) *N {
 	h.mu.RLock()
-	defer h.mu.RUnlock()
-
-	if len(h.ring) == 0 {
+	if len(h.keys) == 0 {
+		h.mu.RUnlock()
 		return nil
 	}
-
-	k := h.hash64(key)
-	i := sort.Search(len(h.ring), func(i int) bool { return h.ring[i] >= k })
-	if i == len(h.ring) {
-		i = 0
+	if !h.sorted {
+		h.mu.RUnlock()
+		h.mu.Lock()
+		if len(h.keys) == 0 {
+			h.mu.Unlock()
+			return nil
+		}
+		if !h.sorted {
+			sort.Slice(h.keys, func(i, j int) bool { return h.keys[i] < h.keys[j] })
+			h.sorted = true
+		}
+		hv := hashWithSalt(key, 0)
+		idx := sort.Search(len(h.keys), func(i int) bool { return h.keys[i] >= hv })
+		if idx == len(h.keys) {
+			idx = 0
+		}
+		res := h.nodes[h.keys[idx]]
+		h.mu.Unlock()
+		return res
 	}
 
-	id := h.vnode[h.ring[i]]
-	return h.nodes[id]
+	hv := hashWithSalt(key, 0)
+	idx := sort.Search(len(h.keys), func(i int) bool { return h.keys[i] >= hv })
+	if idx == len(h.keys) {
+		idx = 0
+	}
+	res := h.nodes[h.keys[idx]]
+	h.mu.RUnlock()
+	return res
 }
 
 func (h *ConsistentHash[N]) removeByIDLocked(id string) {
-	hashes, ok := h.nodeHashes[id]
-	if !ok {
+	hashes, ok := h.shards[id]
+	if !ok || len(hashes) == 0 {
+		return
+	}
+	delete(h.shards, id)
+
+	for _, hv := range hashes {
+		delete(h.nodes, hv)
+	}
+
+	if len(h.nodes) == 0 {
+		h.keys = nil
+		h.sorted = true
 		return
 	}
 
-	delete(h.nodeHashes, id)
-	delete(h.nodes, id)
-
-	rm := make(map[uint64]struct{}, len(hashes))
-	for _, x := range hashes {
-		delete(h.vnode, x)
-		rm[x] = struct{}{}
-	}
-
-	nring := h.ring[:0]
-	for _, x := range h.ring {
-		if _, bad := rm[x]; bad {
-			continue
+	dst := h.keys[:0]
+	for _, hv := range h.keys {
+		if _, ok := h.nodes[hv]; ok {
+			dst = append(dst, hv)
 		}
-		nring = append(nring, x)
 	}
-	h.ring = nring
+	h.keys = dst
+	h.sorted = false
 }
 
-func (h *ConsistentHash[N]) hash64(s string) uint64 {
-	return maphash.String(h.seed, s)
+func (h *ConsistentHash[N]) ensureCapacity(extra int) {
+	if cap(h.keys)-len(h.keys) >= extra {
+		return
+	}
+	newCap := len(h.keys) + extra*4
+	buf := make([]uint64, len(h.keys), newCap)
+	copy(buf, h.keys)
+	h.keys = buf
 }
 
-func mix64(x uint64) uint64 {
-	x ^= x >> 30
-	x *= 0xbf58476d1ce4e5b9
-	x ^= x >> 27
-	x *= 0x94d049bb133111eb
-	x ^= x >> 31
-	return x
+func hashWithSalt(s string, salt uint64) uint64 {
+	x := hashPool.Get().(*maphash.Hash)
+	x.Reset()
+	x.WriteString(s)
+
+	var b [8]byte
+	binary.LittleEndian.PutUint64(b[:], salt)
+	x.Write(b[:])
+
+	res := x.Sum64()
+	hashPool.Put(x)
+	return res
+}
+
+func mix64(v uint64) uint64 {
+	v ^= v >> 30
+	v *= 0xbf58476d1ce4e5b9
+	v ^= v >> 27
+	v *= 0x94d049bb133111eb
+	v ^= v >> 31
+	return v
+}
+
+func _(_ ...any) {
+	_ = strconv.IntSize
 }
