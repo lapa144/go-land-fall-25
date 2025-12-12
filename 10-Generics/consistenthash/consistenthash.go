@@ -35,7 +35,6 @@ func (h *ConsistentHash[N]) AddNode(n *N) {
 	if n == nil {
 		return
 	}
-
 	id := (*n).ID()
 
 	h.mu.Lock()
@@ -60,7 +59,6 @@ func (h *ConsistentHash[N]) RemoveNode(n *N) {
 	if n == nil {
 		return
 	}
-
 	id := (*n).ID()
 
 	h.mu.Lock()
@@ -78,14 +76,12 @@ func (h *ConsistentHash[N]) GetNode(key string) *N {
 	}
 
 	k := hash64(key)
-
 	i := sort.Search(len(h.ring), func(i int) bool { return h.ring[i] >= k })
 	if i == len(h.ring) {
 		i = 0
 	}
 
 	id := h.vnode[h.ring[i]]
-
 	return h.nodes[id]
 }
 
@@ -93,20 +89,16 @@ func (h *ConsistentHash[N]) removeByIDLocked(id string) {
 	if _, ok := h.nodes[id]; !ok {
 		return
 	}
-
 	delete(h.nodes, id)
 
 	nring := h.ring[:0]
-
 	for _, x := range h.ring {
 		if h.vnode[x] == id {
 			delete(h.vnode, x)
 			continue
 		}
-
 		nring = append(nring, x)
 	}
-
 	h.ring = nring
 }
 
