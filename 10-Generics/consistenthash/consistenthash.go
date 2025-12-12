@@ -97,6 +97,7 @@ func (h *ConsistentHash[N]) removeByIDLocked(id string) {
 	delete(h.nodes, id)
 
 	nring := h.ring[:0]
+
 	for _, x := range h.ring {
 		if h.vnode[x] == id {
 			delete(h.vnode, x)
