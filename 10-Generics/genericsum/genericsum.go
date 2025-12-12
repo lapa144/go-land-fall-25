@@ -14,6 +14,7 @@ func Min[T cmp.Ordered](a, b T) T {
 	if a < b {
 		return a
 	}
+
 	return b
 }
 
@@ -25,12 +26,14 @@ func MapsEqual[K comparable, V comparable](a, b map[K]V) bool {
 	if len(a) != len(b) {
 		return false
 	}
+
 	for k, va := range a {
 		vb, ok := b[k]
 		if !ok || vb != va {
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -40,6 +43,7 @@ func SliceContains[S ~[]E, E comparable](s S, v E) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -55,11 +59,14 @@ func MergeChans[T any](chs ...<-chan T) <-chan T {
 
 	for _, ch := range chs {
 		ch := ch
+
 		go func() {
 			defer wg.Done()
+
 			if ch == nil {
 				return
 			}
+
 			for v := range ch {
 				out <- v
 			}
@@ -76,9 +83,9 @@ func MergeChans[T any](chs ...<-chan T) <-chan T {
 
 type Number interface {
 	~int | ~int8 | ~int16 | ~int32 | ~int64 |
-	~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr |
-	~float32 | ~float64 |
-	~complex64 | ~complex128
+		~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr |
+		~float32 | ~float64 |
+		~complex64 | ~complex128
 }
 
 func IsHermitianMatrix[T Number](m [][]T) bool {
@@ -90,17 +97,20 @@ func IsHermitianMatrix[T Number](m [][]T) bool {
 	}
 
 	var zero T
+
 	k := reflect.TypeOf(zero).Kind()
 	if k == reflect.Complex64 || k == reflect.Complex128 {
 		for i := 0; i < n; i++ {
 			for j := 0; j < n; j++ {
 				a := reflect.ValueOf(m[i][j]).Complex()
+
 				b := reflect.ValueOf(m[j][i]).Complex()
 				if a != cmplx.Conj(b) {
 					return false
 				}
 			}
 		}
+
 		return true
 	}
 
@@ -111,5 +121,6 @@ func IsHermitianMatrix[T Number](m [][]T) bool {
 			}
 		}
 	}
+
 	return true
 }
