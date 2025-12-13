@@ -23,6 +23,7 @@ func (s storageMock) AddTodo(t, c string) (*models.Todo, error) {
 	if s.add != nil {
 		return s.add(t, c)
 	}
+
 	return nil, errors.New("no impl")
 }
 
@@ -30,6 +31,7 @@ func (s storageMock) GetTodo(id models.ID) (*models.Todo, error) {
 	if s.get != nil {
 		return s.get(id)
 	}
+
 	return nil, errors.New("no impl")
 }
 
@@ -37,6 +39,7 @@ func (s storageMock) GetAll() ([]*models.Todo, error) {
 	if s.all != nil {
 		return s.all()
 	}
+
 	return nil, errors.New("no impl")
 }
 
@@ -44,12 +47,14 @@ func (s storageMock) FinishTodo(id models.ID) error {
 	if s.finish != nil {
 		return s.finish(id)
 	}
+
 	return errors.New("no impl")
 }
 
 func newTestApp(db models.Storage) *App {
 	a := New(db)
 	a.initRoutes()
+
 	return a
 }
 
@@ -68,6 +73,7 @@ func TestStatus(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &s); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
+
 	if s != "API is up and working!" {
 		t.Fatalf("body: %q", s)
 	}
@@ -83,6 +89,7 @@ func TestAddTodoBadJSON(t *testing.T) {
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("code: %d", w.Code)
 	}
+
 	if w.Body.String() != "payload is required" {
 		t.Fatalf("body: %q", w.Body.String())
 	}
@@ -91,13 +98,18 @@ func TestAddTodoBadJSON(t *testing.T) {
 func TestAddTodoEmptyTitle(t *testing.T) {
 	a := newTestApp(models.NewInMemoryStorage())
 	w := httptest.NewRecorder()
-	r := httptest.NewRequest(http.MethodPost, "/todo/create", bytes.NewBufferString(`{"title":"","content":"x"}`))
+	r := httptest.NewRequest(
+		http.MethodPost,
+		"/todo/create",
+		bytes.NewBufferString(`{"title":"","content":"x"}`),
+	)
 
 	a.router.ServeHTTP(w, r)
 
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("code: %d", w.Code)
 	}
+
 	if w.Body.String() != "title is required" {
 		t.Fatalf("body: %q", w.Body.String())
 	}
@@ -112,7 +124,11 @@ func TestAddTodoServerError(t *testing.T) {
 	a := newTestApp(db)
 
 	w := httptest.NewRecorder()
-	r := httptest.NewRequest(http.MethodPost, "/todo/create", bytes.NewBufferString(`{"title":"A","content":"a"}`))
+	r := httptest.NewRequest(
+		http.MethodPost,
+		"/todo/create",
+		bytes.NewBufferString(`{"title":"A","content":"a"}`),
+	)
 
 	a.router.ServeHTTP(w, r)
 
@@ -150,6 +166,7 @@ func TestGetTodoBadID(t *testing.T) {
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("code: %d", w.Code)
 	}
+
 	if w.Body.String() != "ID must be an int" {
 		t.Fatalf("body: %q", w.Body.String())
 	}
@@ -166,6 +183,7 @@ func TestFinishTodoBadID(t *testing.T) {
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("code: %d", w.Code)
 	}
+
 	if w.Body.String() != "ID must be an int" {
 		t.Fatalf("body: %q", w.Body.String())
 	}
@@ -199,8 +217,13 @@ func TestFlow(t *testing.T) {
 	a := newTestApp(models.NewInMemoryStorage())
 
 	w := httptest.NewRecorder()
-	r := httptest.NewRequest(http.MethodPost, "/todo/create", bytes.NewBufferString(`{"title":"A","content":"a"}`))
+	r := httptest.NewRequest(
+		http.MethodPost,
+		"/todo/create",
+		bytes.NewBufferString(`{"title":"A","content":"a"}`),
+	)
 	a.router.ServeHTTP(w, r)
+
 	if w.Code != http.StatusCreated {
 		t.Fatalf("code: %d", w.Code)
 	}
@@ -209,6 +232,7 @@ func TestFlow(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &created); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
+
 	if created.ID != 0 || created.Title != "A" || created.Content != "a" || created.Finished {
 		t.Fatalf("todo: %+v", created)
 	}
@@ -216,6 +240,7 @@ func TestFlow(t *testing.T) {
 	w = httptest.NewRecorder()
 	r = httptest.NewRequest(http.MethodGet, "/todo/0", nil)
 	a.router.ServeHTTP(w, r)
+
 	if w.Code != http.StatusOK {
 		t.Fatalf("code: %d", w.Code)
 	}
@@ -224,6 +249,7 @@ func TestFlow(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
+
 	if got.ID != 0 || got.Finished {
 		t.Fatalf("todo: %+v", got)
 	}
@@ -231,6 +257,7 @@ func TestFlow(t *testing.T) {
 	w = httptest.NewRecorder()
 	r = httptest.NewRequest(http.MethodGet, "/todo", nil)
 	a.router.ServeHTTP(w, r)
+
 	if w.Code != http.StatusOK {
 		t.Fatalf("code: %d", w.Code)
 	}
@@ -239,6 +266,7 @@ func TestFlow(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &list); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
+
 	if len(list) != 1 {
 		t.Fatalf("len: %d", len(list))
 	}
@@ -246,6 +274,7 @@ func TestFlow(t *testing.T) {
 	w = httptest.NewRecorder()
 	r = httptest.NewRequest(http.MethodPost, "/todo/0/finish", nil)
 	a.router.ServeHTTP(w, r)
+
 	if w.Code != http.StatusOK {
 		t.Fatalf("code: %d", w.Code)
 	}
@@ -253,6 +282,7 @@ func TestFlow(t *testing.T) {
 	w = httptest.NewRecorder()
 	r = httptest.NewRequest(http.MethodGet, "/todo/0", nil)
 	a.router.ServeHTTP(w, r)
+
 	if w.Code != http.StatusOK {
 		t.Fatalf("code: %d", w.Code)
 	}
@@ -260,12 +290,15 @@ func TestFlow(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
+
 	if !got.Finished {
 		t.Fatalf("todo: %+v", got)
 	}
 }
 
 func TestRunBadAddr(t *testing.T) {
+	t.Parallel()
+
 	a := New(models.NewInMemoryStorage())
 	a.initRoutes()
 	a.run("bad")

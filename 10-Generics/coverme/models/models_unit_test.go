@@ -7,11 +7,15 @@ func TestTodoMarks(t *testing.T) {
 	if td.Finished {
 		t.Fatalf("finished should be false")
 	}
+
 	td.MarkFinished()
+
 	if !td.Finished {
 		t.Fatalf("finished should be true")
 	}
+
 	td.MarkUnfinished()
+
 	if td.Finished {
 		t.Fatalf("finished should be false")
 	}
@@ -24,9 +28,11 @@ func TestInMemoryStorageFlow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("add: %v", err)
 	}
+
 	if a.ID != 0 {
 		t.Fatalf("id: %d", a.ID)
 	}
+
 	if a.Finished {
 		t.Fatalf("finished should be false")
 	}
@@ -35,6 +41,7 @@ func TestInMemoryStorageFlow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("add: %v", err)
 	}
+
 	if b.ID != 1 {
 		t.Fatalf("id: %d", b.ID)
 	}
@@ -43,6 +50,7 @@ func TestInMemoryStorageFlow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get: %v", err)
 	}
+
 	if got.Title != "A" || got.Content != "a" {
 		t.Fatalf("todo: %+v", got)
 	}
@@ -51,17 +59,21 @@ func TestInMemoryStorageFlow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("all: %v", err)
 	}
+
 	if len(all) != 2 {
 		t.Fatalf("len: %d", len(all))
 	}
 
-	if err := s.FinishTodo(0); err != nil {
-		t.Fatalf("finish: %v", err)
+	finishErr := s.FinishTodo(0)
+	if finishErr != nil {
+		t.Fatalf("finish: %v", finishErr)
 	}
+
 	got, err = s.GetTodo(0)
 	if err != nil {
 		t.Fatalf("get: %v", err)
 	}
+
 	if !got.Finished {
 		t.Fatalf("finished should be true")
 	}
@@ -73,6 +85,7 @@ func TestInMemoryStorageNotFound(t *testing.T) {
 	if _, err := s.GetTodo(123); err == nil {
 		t.Fatalf("expected error")
 	}
+
 	if err := s.FinishTodo(123); err == nil {
 		t.Fatalf("expected error")
 	}
