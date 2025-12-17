@@ -5,14 +5,6 @@ import (
 	"strings"
 )
 
-// Files фильтрует список файлов по расширениям, языковым расширениям,
-// restrict-to и exclude паттернам.
-//
-// files          — список файлов (относительные пути, как из git ls-tree).
-// extensions     — расширения из флага --extensions (например, [".go", ".md"]).
-// langExtensions — расширения, полученные из --languages (через configs.ExtensionsForLanguages).
-// exclude        — glob-паттерны, исключающие файлы.
-// restrictTo     — glob-паттерны, оставляющие только совпавшие файлы.
 func Files(
 	files []string,
 	extensions []string,

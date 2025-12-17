@@ -7,7 +7,6 @@ import (
 	"gitlab.com/slon/shad-go/06-BHW-Gitfame/gitfame/internal/stats"
 )
 
-// Formatter отвечает за вывод списка авторов в заданном формате.
 type Formatter interface {
 	WriteAll(w io.Writer, authors []stats.Author) error
 }
